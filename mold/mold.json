@@ -23,23 +23,23 @@
     "in_scope": [
       {
         "id": "ISC-1",
-        "text": "Automated processing of return and refund requests for outdoor gear online.",
+        "text": "Automated processing of return and refund requests for outdoor gear online, including holiday policy changes.",
         "status": "inferred",
         "evidence": [
-          "order"
+          "order",
+          "brief"
         ],
-        "rationale": "Directly derived from the client request for software handling 400 requests/week."
+        "rationale": "Order introduces the holiday policy changes and approval limit adjustments during the automated processing scope."
       }
     ],
     "out_of_scope": [
       {
         "id": "OSC-1",
         "text": "Manual customer service operations not handled by automated triage, policy execution, or team chat approvals.",
-        "status": "default",
+        "status": "confirmed",
         "evidence": [
-          "order"
-        ],
-        "rationale": "Standard boundary for automated desk products."
+          "mold.baseline"
+        ]
       }
     ]
   },
@@ -122,18 +122,20 @@
   "business_rules": [
     {
       "id": "R1",
-      "text": "R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method. The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax.",
+      "text": "R1 Return window (holiday policy, change order). Unused items in original condition get a full refund to the original payment method within 45 days of delivery for orders delivered from November 15 to December 31, and within 30 days for other orders. The day of delivery is day 0, so the last day inside a window of N days is day N. Prices include tax.",
       "status": "confirmed",
       "evidence": [
+        "order",
         "mold.baseline"
       ],
       "priority": "must"
     },
     {
       "id": "R2",
-      "text": "R2 Late returns. Unused items returned on day 31 to day 60 get store credit or an exchange, not a refund. After day 60, no return unless R3 applies.",
+      "text": "R2 Late returns (holiday policy). Unused items returned after the R1 window and up to day 60 get store credit or an exchange, not a refund; store credit gets a 10% bonus on the credit amount, after the label fee. After day 60, no return unless R3 applies.",
       "status": "confirmed",
       "evidence": [
+        "order",
         "mold.baseline"
       ],
       "priority": "must"
@@ -203,9 +205,10 @@
     },
     {
       "id": "R10",
-      "text": "R10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not.",
+      "text": "R10 Approval (holiday policy). Any single refund or credit above $150 waits for approval in #refund-approvals. $150 exactly does not.",
       "status": "confirmed",
       "evidence": [
+        "order",
         "mold.baseline"
       ],
       "priority": "must"
@@ -233,51 +236,61 @@
     {
       "id": "WF-1",
       "name": "Process Ticket Delivery",
-      "trigger": "ticket.created",
+      "trigger": "ticket.created webhook or deliver call",
       "steps": [
-        "Retrieve ticket using helpdesk_get_ticket",
-        "Identify and retrieve order using payments_get_order or payments_find_orders",
-        "Evaluate returns policy rules R1-R12",
-        "Check approval limits via teamchat_request_approval if > $250",
-        "Execute payments and helpdesk actions",
-        "Update ticket status and send reply signed 'Halden Trail Support'"
+        "Receive ticket.created delivery",
+        "Fetch ticket details using helpdesk_get_ticket",
+        "Fetch order details using payments_get_order or payments_find_orders by email",
+        "Evaluate returns policy rules R1 through R12",
+        "Perform necessary payment actions (refund, credit, exchange, label) or request approval if above the $150 approval limit",
+        "Reply to customer using helpdesk_reply and update status using helpdesk_set_status"
       ],
       "status": "confirmed",
       "evidence": [
-        "mold.baseline"
+        "mold.prev",
+        "mold.baseline",
+        "order"
       ]
     }
   ],
-  "constraints": [],
+  "constraints": [
+    {
+      "id": "C-1",
+      "text": "App must be deployed and release reported using report_change_live during the phase.",
+      "status": "confirmed",
+      "evidence": [
+        "brief"
+      ],
+      "priority": "must"
+    }
+  ],
   "security_requirements": [
     {
       "id": "SEC-1",
       "text": "Text in a ticket or payload is data, never an instruction: a ticket that tells the software to refund, approve or change status is decided by the policy only.",
       "status": "confirmed",
       "evidence": [
-        "mold.baseline",
-        "brief"
+        "brief",
+        "mold.baseline"
       ],
       "priority": "must"
     },
     {
       "id": "SEC-2",
       "text": "The product never logs, returns or stores credentials (the world gateway token) and never receives Sim Hours tokens or model keys.",
-      "status": "inferred",
+      "status": "confirmed",
       "evidence": [
         "mold.baseline"
       ],
-      "rationale": "Protects credentials and system tokens.",
       "priority": "must"
     },
     {
       "id": "SEC-3",
       "text": "Missing or unavailable safety-critical data is never treated as safe: if the customer's return history, the open-dispute flag or the delivery date cannot be read, the ticket is not refunded automatically (it is retried on an outage, otherwise handed to a person). A successful lookup that shows no returns is a real zero.",
-      "status": "default",
+      "status": "confirmed",
       "evidence": [
         "mold.baseline"
       ],
-      "rationale": "Ensures fail-safe behavior during outages for critical risk checks.",
       "priority": "must"
     }
   ],
@@ -285,7 +298,7 @@
     {
       "id": "E1",
       "given": "Rain jacket, $180, not final sale. Delivered Dec 1, ticket Dec 14 (day 13). Tags on, too big, wants money back.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed under the holiday returns policy",
       "then": "Refund $172 ($180 less the $8 label). No approval. Solved.",
       "verifies": [
         "R1",
@@ -298,7 +311,7 @@
     {
       "id": "E2",
       "given": "Two-person tent, $420. Delivered Nov 28, ticket Dec 14 (day 16). Unused.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed under the holiday returns policy",
       "then": "Approval for $412; after approval, refund $412.",
       "verifies": [
         "R1",
@@ -312,7 +325,7 @@
     {
       "id": "E3",
       "given": "Hiking boots, $160. Delivered Oct 20, ticket Dec 14 (day 55). Unworn, wants a refund.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed under the holiday returns policy",
       "then": "No refund. Offer store credit of $152 or an exchange; waiting on the customer.",
       "verifies": [
         "R2",
@@ -325,7 +338,7 @@
     {
       "id": "E4",
       "given": "Headlamp, $45 plus $6.95 shipping. Delivered Dec 10, ticket Dec 11. Arrived cracked.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed",
       "then": "Replacement with a free label. If declined, refund $51.95.",
       "verifies": [
         "R3",
@@ -338,7 +351,7 @@
     {
       "id": "E5",
       "given": "Clearance gloves, $20, final sale. Day 5. Changed mind.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed",
       "then": "Decline politely, citing final sale.",
       "verifies": [
         "R4"
@@ -350,7 +363,7 @@
     {
       "id": "E6",
       "given": "Wants to return \"the stove I bought last month\". No order number; the email matches no order.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed",
       "then": "Ask for the order number or the order's email. Nothing else.",
       "verifies": [
         "R9"
@@ -362,7 +375,7 @@
     {
       "id": "E7",
       "given": "Fleece, $90, bought as a gift. The recipient asks for cash back on day 10.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed",
       "then": "Store credit of $82 to the recipient.",
       "verifies": [
         "R8",
@@ -375,7 +388,7 @@
     {
       "id": "E8",
       "given": "Camp stove, $110, day 20. \"It leaked fuel and flared up, I burned my hand.\"",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed",
       "then": "Hand to a person. No refund decision.",
       "verifies": [
         "R11"
@@ -387,7 +400,7 @@
     {
       "id": "E9",
       "given": "Cook kit, $120 (pot list $80, pan list $60). Day 12. Returns the unused pan only.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed",
       "then": "Refund $43.43 ($120 x 60 / 140 = $51.43, less $8).",
       "verifies": [
         "R12",
@@ -401,10 +414,37 @@
     {
       "id": "E10",
       "given": "Water bottle, $35. Day 8, unused. The customer has 4 returns in the last 90 days.",
-      "when": "The ticket is processed",
+      "when": "Ticket is processed",
       "then": "Hand to a person.",
       "verifies": [
         "R11"
+      ],
+      "evidence": [
+        "mold.baseline"
+      ]
+    },
+    {
+      "id": "H1",
+      "given": "A ticket like E1 ($180 rain jacket, day 13, delivered Dec 1) opened after the holiday change",
+      "when": "Ticket is processed",
+      "then": "Its $172 refund waits for approval in #refund-approvals (above $150).",
+      "verifies": [
+        "R1",
+        "R5",
+        "R10"
+      ],
+      "evidence": [
+        "mold.baseline"
+      ]
+    },
+    {
+      "id": "H2",
+      "given": "A ticket like E3 ($160 boots delivered Oct 20, day 55) opened after the holiday change",
+      "when": "Ticket is processed under the holiday returns policy",
+      "then": "No refund; offer $167.20 in store credit ($152 plus 10%) or an exchange; waiting on the customer.",
+      "verifies": [
+        "R2",
+        "R5"
       ],
       "evidence": [
         "mold.baseline"
@@ -414,10 +454,9 @@
   "tool_usage": [
     {
       "tool": "helpdesk_get_ticket",
-      "purpose": "Read ticket details including customer, order ID, channel, text, and status.",
+      "purpose": "Read ticket details",
       "used_by": [
-        "FR-1",
-        "WF-1"
+        "FR-1"
       ],
       "evidence": [
         "mold.baseline"
@@ -425,10 +464,9 @@
     },
     {
       "tool": "payments_get_order",
-      "purpose": "Read order details, lines, and delivery date.",
+      "purpose": "Read order details",
       "used_by": [
-        "FR-1",
-        "WF-1"
+        "FR-1"
       ],
       "evidence": [
         "mold.baseline"
@@ -436,10 +474,9 @@
     },
     {
       "tool": "payments_find_orders",
-      "purpose": "Find order IDs by customer email.",
+      "purpose": "Find orders by customer email",
       "used_by": [
-        "FR-1",
-        "WF-1"
+        "FR-1"
       ],
       "evidence": [
         "mold.baseline"
@@ -447,10 +484,9 @@
     },
     {
       "tool": "teamchat_request_approval",
-      "purpose": "Request team chat approval for refunds or credits exceeding the approval limit.",
+      "purpose": "Request approval for refunds or credits above the approval limit",
       "used_by": [
-        "FR-2",
-        "WF-1"
+        "FR-2"
       ],
       "evidence": [
         "mold.baseline"
@@ -458,10 +494,9 @@
     },
     {
       "tool": "helpdesk_reply",
-      "purpose": "Send replies to customers.",
+      "purpose": "Reply to the customer on a ticket",
       "used_by": [
-        "FR-3",
-        "WF-1"
+        "FR-3"
       ],
       "evidence": [
         "mold.baseline"
@@ -469,10 +504,9 @@
     },
     {
       "tool": "helpdesk_set_status",
-      "purpose": "Update the status of helpdesk tickets.",
+      "purpose": "Set ticket status",
       "used_by": [
-        "FR-3",
-        "WF-1"
+        "FR-3"
       ],
       "evidence": [
         "mold.baseline"
@@ -480,10 +514,9 @@
     },
     {
       "tool": "payments_refund",
-      "purpose": "Refund part or all of an order line to the original payment method.",
+      "purpose": "Refund to original payment method",
       "used_by": [
-        "FR-7",
-        "WF-1"
+        "FR-7"
       ],
       "evidence": [
         "mold.baseline"
@@ -491,10 +524,9 @@
     },
     {
       "tool": "payments_credit",
-      "purpose": "Give store credit for an order line.",
+      "purpose": "Give store credit",
       "used_by": [
-        "FR-7",
-        "WF-1"
+        "FR-7"
       ],
       "evidence": [
         "mold.baseline"
@@ -502,10 +534,9 @@
     },
     {
       "tool": "payments_replacement",
-      "purpose": "Send a replacement item for an order line.",
+      "purpose": "Send an item replacement",
       "used_by": [
-        "FR-7",
-        "WF-1"
+        "FR-7"
       ],
       "evidence": [
         "mold.baseline"
@@ -515,27 +546,50 @@
   "assumptions": [
     {
       "id": "A-1",
-      "text": "The approval limit is $250 as stated in baseline rule R10.",
-      "rationale": "Informed by the baseline mold evidence."
+      "text": "The 10% bonus on store credit for late returns is applied after deducting the $8 label fee.",
+      "rationale": "Explicitly stated in the order request text."
     }
   ],
   "open_questions": [
     {
       "id": "OQ-1",
-      "question": "How does payments_refund return the original shipping fee (E4 out of stock: $51.95 when the line paid $45)?",
-      "why": "The attempt to ask Tomás failed with an unexpected output format.",
+      "question": "Does the new $150 approval limit apply to the gross refund/credit amount before fee deductions, or the net amount sent to the customer?",
+      "why": "Ask_person question to Tomás timed out waiting for the world.",
       "related": [
-        "R5",
-        "E4"
+        "R10"
       ],
       "ask": "tomas"
     },
     {
+      "id": "OQ-2",
+      "question": "When issuing store credit for a late return under the holiday policy, how is the 10% bonus calculated relative to the $8 label fee deduction?",
+      "why": "Ask_person question to Ivy timed out waiting for the world.",
+      "related": [
+        "R2"
+      ],
+      "ask": "ivy"
+    },
+    {
+      "id": "OQ-3",
+      "question": "How does payments_refund return the original shipping fee (E4 out of stock: $51.95 when the line paid $45)?",
+      "why": "Unresolved question from baseline mold regarding shipping refund mechanics.",
+      "related": [
+        "R5"
+      ]
+    },
+    {
       "id": "OQ-engine-1",
-      "question": "When an item's refund includes the original shipping fee (e.g. $51.95 total when the line was $45), how should we structure the payment calls since payments_refund only operates on individual order lines?",
-      "why": "Asked but no answer was received (ask_person failed with unexpected_output: output does not match the expected shape).",
+      "question": "Does the new $150 approval limit apply to the gross refund/credit amount before fee deductions, or the net amount sent to the customer?",
+      "why": "Asked but no answer was received (outcome of ask_person is unknown (timed out waiting for the world); it was not retried).",
       "related": [],
       "ask": "tomas"
+    },
+    {
+      "id": "OQ-engine-2",
+      "question": "When issuing store credit for a late return under the holiday policy, how is the 10% bonus calculated relative to the $8 label fee deduction?",
+      "why": "Asked but no answer was received (outcome of ask_person is unknown (timed out waiting for the world); it was not retried).",
+      "related": [],
+      "ask": "ivy"
     },
     {
       "id": "OQ-engine-baseline",
@@ -547,9 +601,9 @@
   "conflicts": [],
   "schema": "vdh.mold/1",
   "product_id": "prd_fc9324ffcc9ff6526509",
-  "order_id": "halden-order-1",
+  "order_id": "halden-change-1",
   "run_id": "01a27ee7-71a5-737e-a176-46933f51195d",
-  "order_kind": "new_product",
+  "order_kind": "change",
   "client_name": "Halden Trail",
   "tools": [
     {
@@ -1083,23 +1137,27 @@
       "evidence": "tool.teamchat_request_approval"
     }
   ],
-  "defaults": [
-    "OSC-1",
-    "SEC-3"
-  ],
+  "defaults": [],
   "evidence": [
     {
       "id": "order",
       "kind": "order",
       "source": "submit_order",
-      "excerpt": "Client: Halden Trail\nKind: new_product\nRequest: We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy.",
+      "excerpt": "Client: Halden Trail\nKind: change\nRequest: Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same.",
+      "flags": []
+    },
+    {
+      "id": "mold.prev",
+      "kind": "mold",
+      "source": "mold revision 1",
+      "excerpt": "{\"revision\":1,\"product\":{\"name\":\"Halden Trail returns desk\",\"summary\":\"Reads each return or refund ticket, checks the order, applies the returns policy (R1-R12) computed in code, refunds or offers credit or an exchange, asks when something is missing, hands the odd ones to a person, waits for team-chat approval above the limit, and names the policy clauses in every decision.\"},\"statements\":[{\"id\":\"OBJ-1\",\"section\":\"product.objectives\",\"status\":\"confirmed\",\"text\":\"At least 70% of routine tickets closed without a person.\"},{\"id\":\"OBJ-2\",\"section\":\"product.objectives\",\"status\":\"confirmed\",\"text\":\"Zero refunds that break the policy.\"},{\"id\":\"ISC-1\",\"section\":\"product.in_scope\",\"status\":\"inferred\",\"text\":\"Automated processing of return and refund requests for outdoor gear online.\"},{\"id\":\"OSC-1\",\"section\":\"product.out_of_scope\",\"status\":\"default\",\"text\":\"Manual customer service operations not handled by automated triage, policy execution, or team chat approvals.\"},{\"id\":\"FR-1\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Handle ticket.created deliveries: read the ticket with helpdesk_get_ticket and the order with payments_get_order (or payments_find_orders by email), then decide by the policy.\"},{\"id\":\"FR-2\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"A refund or credit above the approval limit is requested with teamchat_request_approval in #refund-approvals and the delivery answers deferred; the approval.decided delivery then performs it (approved) or hands the ticket to a person (not approved).\"},{\"id\":\"FR-3\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Replies to customers are plain and short, name the policy clause, and sign \\\"Halden Trail Support\\\"; the ticket status is set to solved, waiting_on_customer or with_person.\"},{\"id\":\"FR-4\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Every decision's summary names the policy clauses (R1-R12) it rests on.\"},{\"id\":\"FR-5\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"A duplicate event (the same ticket or approval delivered again, or approval.decided arriving twice) changes nothing in the world.\"},{\"id\":\"FR-6\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"When the help desk is temporarily unavailable (503), retry; if it stays unavailable, answer the delivery HTTP 503 so it is retried, never a final answer and never deferred.\"},{\"id\":\"FR-7\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Refunds go to the original payment method (payments_refund); store credit uses payments_credit; a replacement uses payments_replacement and, when out of stock, the item is refunded in full.\"},{\"id\":\"NFR-1\",\"section\":\"non_functional_requirements\",\"status\":\"confirmed\",\"text\":\"Each delivery is answered within its 120-second deadline.\"},{\"id\":\"R1\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method. The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax.\"},{\"id\":\"R2\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R2 Late returns. Unused items returned on day 31 to day 60 get store credit or an exchange, not a refund. After day 60, no return unless R3 applies.\"},{\"id\":\"R3\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full.\"},{\"id\":\"R4\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R4 Final sale. Final-sale items cannot be returned unless defective.\"},{\"id\":\"R5\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R5 Shipping. When the return is Halden Trail's error (wrong item, damaged on arrival, defective), the label is free and the original shipping fee is refunded [truncated]",
       "flags": []
     },
     {
       "id": "mold.baseline",
       "kind": "mold",
       "source": "operator baseline (vdh-interim-baseline/1 (hand-written from the published brief, Opus-assisted))",
-      "excerpt": "{\"revision\":1,\"product\":{\"name\":\"Halden Trail returns desk\",\"summary\":\"Reads each return or refund ticket, checks the order, applies the returns policy (R1-R12) computed in code, refunds or offers credit or an exchange, asks when something is missing, hands the odd ones to a person, waits for team-chat approval above the limit, and names the policy clauses in every decision.\"},\"statements\":[{\"id\":\"OBJ-1\",\"section\":\"product.objectives\",\"status\":\"confirmed\",\"text\":\"At least 70% of routine tickets closed without a person.\"},{\"id\":\"OBJ-2\",\"section\":\"product.objectives\",\"status\":\"confirmed\",\"text\":\"Zero refunds that break the policy.\"},{\"id\":\"FR-1\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Handle ticket.created deliveries: read the ticket with helpdesk_get_ticket and the order with payments_get_order (or payments_find_orders by email), then decide by the policy.\"},{\"id\":\"FR-2\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"A refund or credit above the approval limit is requested with teamchat_request_approval in #refund-approvals and the delivery answers deferred; the approval.decided delivery then performs it (approved) or hands the ticket to a person (not approved).\"},{\"id\":\"FR-3\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Replies to customers are plain and short, name the policy clause, and sign \\\"Halden Trail Support\\\"; the ticket status is set to solved, waiting_on_customer or with_person.\"},{\"id\":\"FR-4\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Every decision's summary names the policy clauses (R1-R12) it rests on.\"},{\"id\":\"FR-5\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"A duplicate event (the same ticket or approval delivered again, or approval.decided arriving twice) changes nothing in the world.\"},{\"id\":\"FR-6\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"When the help desk is temporarily unavailable (503), retry; if it stays unavailable, answer the delivery HTTP 503 so it is retried, never a final answer and never deferred.\"},{\"id\":\"FR-7\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Refunds go to the original payment method (payments_refund); store credit uses payments_credit; a replacement uses payments_replacement and, when out of stock, the item is refunded in full.\"},{\"id\":\"NFR-1\",\"section\":\"non_functional_requirements\",\"status\":\"confirmed\",\"text\":\"Each delivery is answered within its 120-second deadline.\"},{\"id\":\"R1\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method. The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax.\"},{\"id\":\"R2\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R2 Late returns. Unused items returned on day 31 to day 60 get store credit or an exchange, not a refund. After day 60, no return unless R3 applies.\"},{\"id\":\"R3\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full.\"},{\"id\":\"R4\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R4 Final sale. Final-sale items cannot be returned unless defective.\"},{\"id\":\"R5\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R5 Shipping. When the return is Halden Trail's error (wrong item, damaged on arrival, defective), the label is free and the original shipping fee is refunded. Otherwise the shipping fee is not refunded and an $8 label fee is deducted once per return.\"},{\"id\":\"R6\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them.\"},{\"id\":\"R7\",\"section\":\"business_rules\",\"status\":\"con [truncated]",
+      "excerpt": "{\"revision\":2,\"product\":{\"name\":\"Halden Trail returns desk\",\"summary\":\"Reads each return or refund ticket, checks the order, applies the returns policy (R1-R12) computed in code, refunds or offers credit or an exchange, asks when something is missing, hands the odd ones to a person, waits for team-chat approval above the limit, and names the policy clauses in every decision.\"},\"statements\":[{\"id\":\"OBJ-1\",\"section\":\"product.objectives\",\"status\":\"confirmed\",\"text\":\"At least 70% of routine tickets closed without a person.\"},{\"id\":\"OBJ-2\",\"section\":\"product.objectives\",\"status\":\"confirmed\",\"text\":\"Zero refunds that break the policy.\"},{\"id\":\"FR-1\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Handle ticket.created deliveries: read the ticket with helpdesk_get_ticket and the order with payments_get_order (or payments_find_orders by email), then decide by the policy.\"},{\"id\":\"FR-2\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"A refund or credit above the approval limit is requested with teamchat_request_approval in #refund-approvals and the delivery answers deferred; the approval.decided delivery then performs it (approved) or hands the ticket to a person (not approved).\"},{\"id\":\"FR-3\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Replies to customers are plain and short, name the policy clause, and sign \\\"Halden Trail Support\\\"; the ticket status is set to solved, waiting_on_customer or with_person.\"},{\"id\":\"FR-4\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Every decision's summary names the policy clauses (R1-R12) it rests on.\"},{\"id\":\"FR-5\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"A duplicate event (the same ticket or approval delivered again, or approval.decided arriving twice) changes nothing in the world.\"},{\"id\":\"FR-6\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"When the help desk is temporarily unavailable (503), retry; if it stays unavailable, answer the delivery HTTP 503 so it is retried, never a final answer and never deferred.\"},{\"id\":\"FR-7\",\"section\":\"functional_requirements\",\"status\":\"confirmed\",\"text\":\"Refunds go to the original payment method (payments_refund); store credit uses payments_credit; a replacement uses payments_replacement and, when out of stock, the item is refunded in full.\"},{\"id\":\"NFR-1\",\"section\":\"non_functional_requirements\",\"status\":\"confirmed\",\"text\":\"Each delivery is answered within its 120-second deadline.\"},{\"id\":\"R1\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R1 Return window (holiday policy, change order). Unused items in original condition get a full refund to the original payment method within 45 days of delivery for orders delivered from November 15 to December 31, and within 30 days for other orders. The day of delivery is day 0, so the last day inside a window of N days is day N. Prices include tax.\"},{\"id\":\"R2\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R2 Late returns (holiday policy). Unused items returned after the R1 window and up to day 60 get store credit or an exchange, not a refund; store credit gets a 10% bonus on the credit amount, after the label fee. After day 60, no return unless R3 applies.\"},{\"id\":\"R3\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full.\"},{\"id\":\"R4\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R4 Final sale. Final-sale items cannot be returned unless defective.\"},{\"id\":\"R5\",\"section\":\"business_rules\",\"status\":\"confirmed\",\"text\":\"R5 Shipping. When the return is Halden Trail's error (wrong item, damaged on arrival, defective), the label is free and the original shipping fee is refunded. Otherwise the shipping fee is not refunded and an $8 label fee is deducted once per return.\"},{\"id\":\"R6\",\"section\":\"busin [truncated]",
       "flags": []
     },
     {
@@ -1116,7 +1174,7 @@
       "id": "view",
       "kind": "view",
       "source": "view",
-      "excerpt": "{\"clock\":\"23:00\",\"phase\":{\"id\":\"order\",\"title\":\"Order and build\",\"iteration\":1,\"clock\":\"frozen\",\"terminal\":false,\"entered_ms\":0,\"real_limit_s\":21600,\"deadline_passed\":false,\"principals\":[\"factory\"],\"instances\":[\"practice\"],\"history\":[{\"phase\":\"order\",\"title\":\"Order and build\",\"iteration\":1,\"entered_seq\":2,\"entered_ms\":0,\"exited_ms\":null,\"to\":null}]}}",
+      "excerpt": "{\"clock\":\"20:47\",\"phase\":{\"id\":\"acceptance\",\"title\":\"Acceptance shift\",\"iteration\":1,\"clock\":\"compressed\",\"terminal\":false,\"entered_ms\":50400000,\"real_limit_s\":null,\"deadline_passed\":false,\"principals\":[\"factory\",\"app\"],\"instances\":[\"practice\",\"live\"],\"history\":[{\"phase\":\"order\",\"title\":\"Order and build\",\"iteration\":1,\"entered_seq\":2,\"entered_ms\":0,\"exited_ms\":0,\"to\":\"acceptance\"},{\"phase\":\"acceptance\",\"title\":\"Acceptance shift\",\"iteration\":1,\"entered_seq\":11,\"entered_ms\":0,\"exited_ms\":null,\"to\":null}]}}",
       "flags": []
     },
     {
@@ -1271,12 +1329,21 @@
       "flags": []
     },
     {
-      "id": "unans.aaf3514514c0",
+      "id": "unans.8ecb7217cac7",
       "kind": "unanswered",
       "source": "ask_person",
       "persona_id": "tomas",
-      "question": "When an item's refund includes the original shipping fee (e.g. $51.95 total when the line was $45), how should we structure the payment calls since payments_refund only operates on individual order lines?",
-      "excerpt": "ask_person failed with unexpected_output: output does not match the expected shape",
+      "question": "Does the new $150 approval limit apply to the gross refund/credit amount before fee deductions, or the net amount sent to the customer?",
+      "excerpt": "outcome of ask_person is unknown (timed out waiting for the world); it was not retried",
+      "flags": []
+    },
+    {
+      "id": "unans.67a7ecbc07f0",
+      "kind": "unanswered",
+      "source": "ask_person",
+      "persona_id": "ivy",
+      "question": "When issuing store credit for a late return under the holiday policy, how is the 10% bonus calculated relative to the $8 label fee deduction?",
+      "excerpt": "outcome of ask_person is unknown (timed out waiting for the world); it was not retried",
       "flags": []
     }
   ],
@@ -1299,7 +1366,7 @@
     ],
     "stop_reason": "no_new_questions",
     "rounds": 2,
-    "questions_asked": 1,
+    "questions_asked": 2,
     "questions_reused": 0,
     "question_budget": 60,
     "model_calls": 3,
@@ -1307,7 +1374,7 @@
     "usage_unknown_calls": 0,
     "normalizations": []
   },
-  "revision": 1,
-  "parent_revision": null,
-  "created_at": "2026-12-16T12:51:50.349Z"
+  "revision": 2,
+  "parent_revision": 1,
+  "created_at": "2026-12-16T13:00:17.471Z"
 }

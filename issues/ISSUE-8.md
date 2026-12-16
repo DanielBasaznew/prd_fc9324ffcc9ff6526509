@@ -1,6 +1,6 @@
 # #8 Returns policy execution (R1-R4, R7, R12)
 
-- State: open
+- State: closed (by the commit with the trailer "Issue: #8" that changes this line)
 - Order: halden-change-1
 - Run: 01a27ee7-71a5-737e-a176-46933f51195d
 - Requirements: R1, R2, R3, R4, R7, R12

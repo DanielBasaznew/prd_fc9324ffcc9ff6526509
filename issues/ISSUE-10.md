@@ -1,6 +1,6 @@
 # #10 Customer communication and reporting
 
-- State: open
+- State: closed (by the commit with the trailer "Issue: #10" that changes this line)
 - Order: halden-change-1
 - Run: 01a27ee7-71a5-737e-a176-46933f51195d
 - Requirements: FR-3, FR-4

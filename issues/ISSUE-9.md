@@ -1,6 +1,6 @@
 # #9 Financial operations (R5, R6, R8, R10)
 
-- State: open
+- State: closed (by the commit with the trailer "Issue: #9" that changes this line)
 - Order: halden-change-1
 - Run: 01a27ee7-71a5-737e-a176-46933f51195d
 - Requirements: FR-2, FR-7, R5, R6, R8, R10

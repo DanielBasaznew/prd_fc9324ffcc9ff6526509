@@ -1,6 +1,6 @@
 # #4 Implement team chat approvals for amounts exceeding $250 (R10, FR-2)
 
-- State: open
+- State: closed (by the commit with the trailer "Issue: #4" that changes this line)
 - Order: halden-order-1
 - Run: 01a27ee7-71a5-737e-a176-46933f51195d
 - Requirements: FR-2, R10

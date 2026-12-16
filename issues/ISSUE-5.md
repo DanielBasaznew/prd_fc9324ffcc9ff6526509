@@ -1,6 +1,6 @@
 # #5 Cover the remaining requirements
 
-- State: open
+- State: closed (by the commit with the trailer "Issue: #5" that changes this line)
 - Order: halden-order-1
 - Run: 01a27ee7-71a5-737e-a176-46933f51195d
 - Requirements: SEC-2

@@ -1,6 +1,6 @@
 # #2 Implement customer identification, safety checks, and basic returns policy (R1, R4, R5, R6, R9, R11)
 
-- State: open
+- State: closed (by the commit with the trailer "Issue: #2" that changes this line)
 - Order: halden-order-1
 - Run: 01a27ee7-71a5-737e-a176-46933f51195d
 - Requirements: FR-3, FR-4, SEC-3, R1, R4, R5, R6, R9, R11
